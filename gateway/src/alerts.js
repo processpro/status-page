@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { config } = require('./config');
 const { fetchKumaSnapshot } = require('./kuma');
 const { dataDir } = require('./store');
 const { postTeamsAlert, redactWebhook } = require('./teams');
@@ -31,24 +32,25 @@ function isSwitchOff(value) {
 
 function readAlertConfig(overrides = {}) {
   const webhookUrl = String(
-    overrides.webhookUrl ?? process.env.TEAMS_ALERT_WEBHOOK_URL ?? ''
+    overrides.webhookUrl ?? config.teamsAlertWebhookUrl ?? ''
   ).trim();
-  const switchOff = isSwitchOff(overrides.enabled ?? process.env.TEAMS_ALERTS_ENABLED);
+  const switchOff = isSwitchOff(overrides.enabled ?? config.teamsAlertsEnabled);
   return {
     webhookUrl,
     deliveryEnabled: Boolean(webhookUrl) && !switchOff,
     failedChecks: parsePositiveInt(
-      overrides.failedChecks ?? process.env.ALERT_FAILED_CHECKS,
+      overrides.failedChecks ?? config.alertFailedChecks,
       2
     ),
     realertMs: parsePositiveInt(
-      overrides.realertMinutes ?? process.env.ALERT_REALERT_MINUTES,
+      overrides.realertMinutes ?? config.alertRealertMinutes,
       60
     ) * 60 * 1000,
     timeoutMs: parsePositiveInt(
-      overrides.timeoutMs ?? process.env.ALERT_WEBHOOK_TIMEOUT_MS,
+      overrides.timeoutMs ?? config.alertWebhookTimeoutMs,
       8000
     ),
+    timeZone: overrides.timeZone ?? config.alertTimeZone,
   };
 }
 
@@ -320,7 +322,7 @@ async function runAlertCycle({
   }
 
   const toSend = state.pending.slice();
-  const send = sendAlert || ((events) => postTeamsAlert(cfg.webhookUrl, events, { timeoutMs: cfg.timeoutMs }));
+  const send = sendAlert || ((events) => postTeamsAlert(cfg.webhookUrl, events, { timeoutMs: cfg.timeoutMs, timeZone: cfg.timeZone }));
   try {
     await send(toSend);
     applySuccessfulSend(state, toSend, now);

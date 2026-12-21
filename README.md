@@ -52,10 +52,10 @@ The gateway polls the public Uptime Kuma status page every 60 seconds and posts 
 
 Heartbeat status `0` is down and `1` is up. Status `2` (pending) and `3` (maintenance) are not down. A monitor is confirmed down after `ALERT_FAILED_CHECKS` consecutive down checks (default 2). While it stays down, the gateway re-alerts at most once per `ALERT_REALERT_MINUTES` (default 60). Recovery is sent when a confirmed-down monitor reports up again. If Kuma itself cannot be read for the same number of consecutive checks, the gateway sends an unreachable alert and a recovery note when Kuma is readable again.
 
-Events from one check are batched into one Adaptive Card. Times are Africa/Johannesburg, labelled SAST. Example:
+Events from one check are batched into one Adaptive Card. Times use the `ALERT_TIME_ZONE` time zone, UTC by default. Example:
 
-- `🔴 ProcessPro down: Europe (21 Dec, 10:28 SAST) https://status.processpro.io/`
-- `✅ Recovered: Europe (21 Dec, 10:52 SAST) https://status.processpro.io/`
+- `🔴 ProcessPro down: Europe (21 Dec, 08:28 UTC) https://status.processpro.io/`
+- `✅ Recovered: Europe (21 Dec, 08:52 UTC) https://status.processpro.io/`
 
 Alert state is stored on the data volume at `alerts-state.json` next to the other gateway files (`/app/data/status-gateway/` in the container). A restart does not re-alert for an outage that was already notified, and a recovery is still sent after restart.
 
@@ -70,6 +70,7 @@ If `TEAMS_ALERT_WEBHOOK_URL` is unset, alerting stays off, the gateway logs that
 | `ALERT_FAILED_CHECKS` | `2` | Consecutive down (or Kuma unreachable) checks before the first alert. |
 | `ALERT_REALERT_MINUTES` | `60` | Minimum minutes between repeat alerts while a monitor or Kuma stays down. |
 | `ALERT_WEBHOOK_TIMEOUT_MS` | `8000` | Timeout for the webhook POST. Failed sends are retried on the next cycle. |
+| `ALERT_TIME_ZONE` | `UTC` | IANA time zone for the times in alert messages, for example `Pacific/Auckland` (shown as NZDT or NZST). An invalid zone falls back to UTC. |
 
 Bicep exposes the same settings on the App Service. Pass `teamsAlertWebhookUrl` at deploy time; it is a `@secure()` parameter and is not stored in `main.bicepparam`.
 
@@ -144,6 +145,7 @@ If the GHCR package is private, also pass `dockerRegistryServerUser` / `dockerRe
 | alertFailedChecks | 2 | Consecutive failed checks before a down alert |
 | alertRealertMinutes | 60 | Minutes between repeat down alerts |
 | alertWebhookTimeoutMs | 8000 | Teams webhook POST timeout in milliseconds |
+| alertTimeZone | UTC | IANA time zone for alert message times |
 | teamsAlertWebhookUrl | _(empty)_ | Secure Teams Workflows webhook URL |
 
 ## Upstream docs

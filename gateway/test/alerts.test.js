@@ -14,9 +14,10 @@ const { latestBeatStatus } = require('../src/kuma');
 const {
   buildTeamsPayload,
   formatAlertLine,
-  formatSast,
+  formatAlertTime,
   postTeamsAlert,
   redactWebhook,
+  resetTimeZoneLogging,
 } = require('../src/teams');
 
 const DOWN_AT = Date.parse('2026-12-21T08:28:00Z');
@@ -201,7 +202,7 @@ describe('Teams down and recovery alerts', () => {
     assert.equal(sent[1][0].kind, 'recovery');
     assert.equal(
       formatAlertLine(sent[1][0]),
-      '✅ Recovered: Europe (21 Dec, 10:52 SAST) https://status.processpro.io/'
+      '✅ Recovered: Europe (21 Dec, 08:52 UTC) https://status.processpro.io/'
     );
   });
 
@@ -228,7 +229,7 @@ describe('Teams down and recovery alerts', () => {
     assert.equal(sent[0][0].kind, 'kuma-down');
     assert.equal(
       formatAlertLine(sent[0][0]),
-      '🔴 ProcessPro down: Uptime Kuma unreachable (21 Dec, 10:29 SAST) https://status.processpro.io/'
+      '🔴 ProcessPro down: Uptime Kuma unreachable (21 Dec, 08:29 UTC) https://status.processpro.io/'
     );
 
     reachable = true;
@@ -318,12 +319,59 @@ describe('Teams down and recovery alerts', () => {
     assert.equal(payload.attachments[0].content.body.length, 2);
   });
 
-  it('formats SAST timestamps and down lines as specified', () => {
-    assert.equal(formatSast(DOWN_AT), '21 Dec, 10:28 SAST');
+  it('formats timestamps in UTC by default', () => {
+    assert.equal(formatAlertTime(DOWN_AT), '21 Dec, 08:28 UTC');
     assert.equal(
       formatAlertLine({ kind: 'down', name: 'Europe', at: DOWN_AT }),
-      '🔴 ProcessPro down: Europe (21 Dec, 10:28 SAST) https://status.processpro.io/'
+      '🔴 ProcessPro down: Europe (21 Dec, 08:28 UTC) https://status.processpro.io/'
     );
+    const payload = buildTeamsPayload([
+      { kind: 'recovery', name: 'Europe', at: RECOVER_AT },
+    ]);
+    assert.equal(
+      payload.attachments[0].content.body[0].text,
+      '✅ Recovered: Europe (21 Dec, 08:52 UTC) https://status.processpro.io/'
+    );
+  });
+
+  it('formats timestamps in Pacific/Auckland with the daylight saving label', () => {
+    assert.equal(formatAlertTime(DOWN_AT, 'Pacific/Auckland'), '21 Dec, 21:28 NZDT');
+    assert.equal(
+      formatAlertLine({ kind: 'down', name: 'Europe', at: DOWN_AT }, 'Pacific/Auckland'),
+      '🔴 ProcessPro down: Europe (21 Dec, 21:28 NZDT) https://status.processpro.io/'
+    );
+    const winter = Date.parse('2026-07-21T08:28:00Z');
+    assert.equal(formatAlertTime(winter, 'Pacific/Auckland'), '21 Jul, 20:28 NZST');
+    const payload = buildTeamsPayload([
+      { kind: 'recovery', name: 'Europe', at: RECOVER_AT },
+    ], { timeZone: 'Pacific/Auckland' });
+    assert.equal(
+      payload.attachments[0].content.body[0].text,
+      '✅ Recovered: Europe (21 Dec, 21:52 NZDT) https://status.processpro.io/'
+    );
+  });
+
+  it('uses a GMT offset label when the zone has no short name', () => {
+    assert.equal(formatAlertTime(DOWN_AT, 'Asia/Kolkata'), '21 Dec, 13:58 GMT+5:30');
+  });
+
+  it('falls back to UTC for an invalid time zone and logs it once', () => {
+    resetTimeZoneLogging();
+    const logs = [];
+    const original = console.log;
+    console.log = (line) => logs.push(String(line));
+    try {
+      assert.equal(formatAlertTime(DOWN_AT, 'Not/AZone'), '21 Dec, 08:28 UTC');
+      assert.equal(
+        formatAlertLine({ kind: 'down', name: 'Europe', at: DOWN_AT }, 'Not/AZone'),
+        '🔴 ProcessPro down: Europe (21 Dec, 08:28 UTC) https://status.processpro.io/'
+      );
+    } finally {
+      console.log = original;
+    }
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /Not\/AZone/);
+    assert.match(logs[0], /using UTC/);
   });
 
   it('posts the Adaptive Card payload with a timeout and never needs a real webhook', async () => {

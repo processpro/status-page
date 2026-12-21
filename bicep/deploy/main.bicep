@@ -54,6 +54,9 @@ param alertWebhookTimeoutMs string = '8000'
 @description('Teams Workflows webhook URL for down and recovery alerts. Leave empty to disable alerting.')
 param teamsAlertWebhookUrl string = ''
 
+@description('IANA time zone for the times in Teams alert messages, for example Pacific/Auckland.')
+param alertTimeZone string = 'UTC'
+
 @description('Comma-separated production single-app service names (subdomains of processpro.io).')
 param singleAppServices string = 'champion,freetrial,giltrapgroup,mcalpinehussmann,orc,toyota,vga,wisegroup'
 
@@ -125,6 +128,10 @@ var gatewayAppSettings = [
   {
     name: 'ALERT_WEBHOOK_TIMEOUT_MS'
     value: alertWebhookTimeoutMs
+  }
+  {
+    name: 'ALERT_TIME_ZONE'
+    value: alertTimeZone
   }
   {
     name: 'TEAMS_ALERT_WEBHOOK_URL'

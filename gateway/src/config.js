@@ -46,6 +46,7 @@ const config = {
   alertFailedChecks: process.env.ALERT_FAILED_CHECKS,
   alertRealertMinutes: process.env.ALERT_REALERT_MINUTES,
   alertWebhookTimeoutMs: process.env.ALERT_WEBHOOK_TIMEOUT_MS,
+  alertTimeZone: process.env.ALERT_TIME_ZONE || 'UTC',
 };
 
 function isAuthConfigured() {
