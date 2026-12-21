@@ -38,6 +38,22 @@ param azureAdClientSecret string = ''
 @description('Cookie session secret for the status gateway.')
 param sessionSecret string = ''
 
+@description('When true, the gateway posts Teams down and recovery alerts.')
+param teamsAlertsEnabled string = 'true'
+
+@description('Consecutive failed public-monitor or Kuma checks before a down alert.')
+param alertFailedChecks string = '2'
+
+@description('Minutes between repeat Teams alerts while a monitor stays down.')
+param alertRealertMinutes string = '60'
+
+@description('Timeout in milliseconds for the Teams webhook POST.')
+param alertWebhookTimeoutMs string = '8000'
+
+@secure()
+@description('Teams Workflows webhook URL for down and recovery alerts. Leave empty to disable alerting.')
+param teamsAlertWebhookUrl string = ''
+
 @description('Comma-separated production single-app service names (subdomains of processpro.io).')
 param singleAppServices string = 'champion,freetrial,giltrapgroup,mcalpinehussmann,orc,toyota,vga,wisegroup'
 
@@ -93,6 +109,26 @@ var gatewayAppSettings = [
   {
     name: 'AZURE_SUBSCRIPTION_ID'
     value: subscription().subscriptionId
+  }
+  {
+    name: 'TEAMS_ALERTS_ENABLED'
+    value: teamsAlertsEnabled
+  }
+  {
+    name: 'ALERT_FAILED_CHECKS'
+    value: alertFailedChecks
+  }
+  {
+    name: 'ALERT_REALERT_MINUTES'
+    value: alertRealertMinutes
+  }
+  {
+    name: 'ALERT_WEBHOOK_TIMEOUT_MS'
+    value: alertWebhookTimeoutMs
+  }
+  {
+    name: 'TEAMS_ALERT_WEBHOOK_URL'
+    value: teamsAlertWebhookUrl
   }
 ]
 

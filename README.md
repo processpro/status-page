@@ -46,6 +46,46 @@ Set these App Service settings (also parameterized in Bicep):
 
 Optional: `DEMO_APP_SERVICES` for demo tenants (comma-separated subdomains).
 
+## Teams down and recovery alerts
+
+The gateway polls the public Uptime Kuma status page every 60 seconds and posts to a Microsoft Teams Workflows webhook when a public monitor is confirmed down, still down, or recovered. Internal single-app sites probed by the gateway are not included.
+
+Heartbeat status `0` is down and `1` is up. Status `2` (pending) and `3` (maintenance) are not down. A monitor is confirmed down after `ALERT_FAILED_CHECKS` consecutive down checks (default 2). While it stays down, the gateway re-alerts at most once per `ALERT_REALERT_MINUTES` (default 60). Recovery is sent when a confirmed-down monitor reports up again. If Kuma itself cannot be read for the same number of consecutive checks, the gateway sends an unreachable alert and a recovery note when Kuma is readable again.
+
+Events from one check are batched into one Adaptive Card. Times are Africa/Johannesburg, labelled SAST. Example:
+
+- `🔴 ProcessPro down: Europe (21 Dec, 10:28 SAST) https://status.processpro.io/`
+- `✅ Recovered: Europe (21 Dec, 10:52 SAST) https://status.processpro.io/`
+
+Alert state is stored on the data volume at `alerts-state.json` next to the other gateway files (`/app/data/status-gateway/` in the container). A restart does not re-alert for an outage that was already notified, and a recovery is still sent after restart.
+
+If `TEAMS_ALERT_WEBHOOK_URL` is unset, alerting stays off, the gateway logs that once, and polling continues.
+
+### Alert settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `TEAMS_ALERT_WEBHOOK_URL` | _(empty)_ | Teams Workflows HTTP POST URL. Empty disables delivery. Never commit this value. |
+| `TEAMS_ALERTS_ENABLED` | `true` | On/off switch. Set to `false` to keep the URL configured but stop posting. |
+| `ALERT_FAILED_CHECKS` | `2` | Consecutive down (or Kuma unreachable) checks before the first alert. |
+| `ALERT_REALERT_MINUTES` | `60` | Minimum minutes between repeat alerts while a monitor or Kuma stays down. |
+| `ALERT_WEBHOOK_TIMEOUT_MS` | `8000` | Timeout for the webhook POST. Failed sends are retried on the next cycle. |
+
+Bicep exposes the same settings on the App Service. Pass `teamsAlertWebhookUrl` at deploy time; it is a `@secure()` parameter and is not stored in `main.bicepparam`.
+
+### Teams Workflows flow setup
+
+Flow owners: Andre and James. Messages go to the **Core Team** group chat as Flow bot.
+
+1. In Teams, open Workflows (or Power Automate) and create a flow from the template **Post to a channel when a webhook request is received**, or start from **When a Teams webhook request is received**.
+2. Set the trigger to accept the Adaptive Card payload (`type: message` with an Adaptive Card attachment).
+3. Add **Post card in a chat or channel**. Post as Flow bot. Post in **Group chat**. Choose **Core Team**. Use the trigger body as the card content.
+4. Save the flow and copy the HTTP POST URL from the webhook trigger.
+5. Set `TEAMS_ALERT_WEBHOOK_URL` on the status App Service (or pass `teamsAlertWebhookUrl` when deploying Bicep). Leave `TEAMS_ALERTS_ENABLED=true`.
+6. Confirm Andre and James are owners of the flow so they can rotate the URL later.
+
+Do not put the webhook URL in git, logs, or chat.
+
 ## Container image
 
 GitHub Actions builds and pushes `ghcr.io/processpro/status-page:latest` from `main`.
@@ -75,7 +115,8 @@ This deployment creates/configures:
 az deployment sub create --location australiaeast --template-file bicep/deploy/main.bicep --parameters bicep/deploy/main.bicepparam \
   azureAdClientId="<entra-app-client-id>" \
   azureAdClientSecret="<entra-app-client-secret>" \
-  sessionSecret="<random-session-secret>"
+  sessionSecret="<random-session-secret>" \
+  teamsAlertWebhookUrl="<teams-workflows-webhook-url>"
 ```
 
 If the GHCR package is private, also pass `dockerRegistryServerUser` / `dockerRegistryServerPassword`.
@@ -99,6 +140,11 @@ If the GHCR package is private, also pass `dockerRegistryServerUser` / `dockerRe
 | azureAdClientSecret | _(empty)_ | Entra app client secret |
 | sessionSecret | _(empty)_ | Gateway session secret |
 | singleAppServices | production client list | Comma-separated client subdomains |
+| teamsAlertsEnabled | true | Enable Teams down and recovery alerts |
+| alertFailedChecks | 2 | Consecutive failed checks before a down alert |
+| alertRealertMinutes | 60 | Minutes between repeat down alerts |
+| alertWebhookTimeoutMs | 8000 | Teams webhook POST timeout in milliseconds |
+| teamsAlertWebhookUrl | _(empty)_ | Secure Teams Workflows webhook URL |
 
 ## Upstream docs
 

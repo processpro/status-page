@@ -41,6 +41,11 @@ const config = {
   probePath: process.env.PROBE_PATH || '/Account/Login',
   probeTimeoutMs: Number(process.env.PROBE_TIMEOUT_MS || 8000),
   sessionSecret: process.env.SESSION_SECRET || 'change-me-in-production',
+  teamsAlertWebhookUrl: process.env.TEAMS_ALERT_WEBHOOK_URL || '',
+  teamsAlertsEnabled: process.env.TEAMS_ALERTS_ENABLED,
+  alertFailedChecks: process.env.ALERT_FAILED_CHECKS,
+  alertRealertMinutes: process.env.ALERT_REALERT_MINUTES,
+  alertWebhookTimeoutMs: process.env.ALERT_WEBHOOK_TIMEOUT_MS,
 };
 
 function isAuthConfigured() {
