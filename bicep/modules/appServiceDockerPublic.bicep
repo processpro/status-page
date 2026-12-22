@@ -53,6 +53,7 @@ resource appService 'Microsoft.Web/sites@2020-06-01' = {
     serverFarmId: appServicePlanId
     siteConfig: {
       linuxFxVersion: linuxFxVersion
+      alwaysOn: true
       appSettings: concat(baseAppSettings, portSettings, registryCredentialSettings, appSettings)
     }
   }

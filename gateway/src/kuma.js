@@ -13,8 +13,35 @@ function parseKumaTime(value) {
   return Number.isNaN(time) ? null : time;
 }
 
-async function fetchKumaSnapshot(now = Date.now()) {
-  if (cache.value && now - cache.at < 20000) {
+function latestBeatStatus(beatList) {
+  let latestStatus = null;
+  let latestTime = -Infinity;
+  for (const beat of beatList || []) {
+    if (beat == null || beat.status === undefined || beat.status === null) {
+      continue;
+    }
+    const time = parseKumaTime(beat.time);
+    if (time != null) {
+      if (time >= latestTime) {
+        latestTime = time;
+        latestStatus = Number(beat.status);
+      }
+    } else if (latestStatus == null) {
+      latestStatus = Number(beat.status);
+    }
+  }
+  if (latestStatus == null && beatList && beatList.length) {
+    const last = beatList[beatList.length - 1];
+    if (last && last.status !== undefined && last.status !== null) {
+      latestStatus = Number(last.status);
+    }
+  }
+  return Number.isFinite(latestStatus) ? latestStatus : null;
+}
+
+async function fetchKumaSnapshot(now = Date.now(), options = {}) {
+  const bypassCache = options === true || Boolean(options && options.bypassCache);
+  if (!bypassCache && cache.value && now - cache.at < 20000) {
     return cache.value;
   }
   const base = config.kumaUpstream.replace(/\/$/, '');
@@ -35,6 +62,7 @@ async function fetchKumaSnapshot(now = Date.now()) {
         .map((beat) => ({
           t: parseKumaTime(beat.time),
           ok: beat.status === 1 ? 1 : 0,
+          status: beat.status,
           ms: beat.ping ?? null,
           code: null,
         }))
@@ -46,6 +74,7 @@ async function fetchKumaSnapshot(now = Date.now()) {
         type: monitor.type,
         groupName: String(group.name || '').trim(),
         samples,
+        latestStatus: latestBeatStatus(beatList),
         uptime24: beats.uptimeList ? beats.uptimeList[uptimeKey] : null,
         url: monitor.url || '',
       });
@@ -65,5 +94,6 @@ function kumaMonitor(snapshot, id) {
 module.exports = {
   fetchKumaSnapshot,
   kumaMonitor,
+  latestBeatStatus,
   parseKumaTime,
 };
