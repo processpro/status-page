@@ -47,6 +47,7 @@ const config = {
   alertRealertMinutes: process.env.ALERT_REALERT_MINUTES,
   alertWebhookTimeoutMs: process.env.ALERT_WEBHOOK_TIMEOUT_MS,
   alertTimeZone: process.env.ALERT_TIME_ZONE || 'UTC',
+  heartbeatTimeUtc: process.env.HEARTBEAT_TIME_UTC || '',
 };
 
 function isAuthConfigured() {

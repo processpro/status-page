@@ -72,6 +72,18 @@ If `TEAMS_ALERT_WEBHOOK_URL` is unset, alerting stays off, the gateway logs that
 | `ALERT_WEBHOOK_TIMEOUT_MS` | `8000` | Timeout for the webhook POST. Failed sends are retried on the next cycle. |
 | `ALERT_TIME_ZONE` | `UTC` | IANA time zone for the times in alert messages, for example `Pacific/Auckland` (shown as NZDT or NZST). An invalid zone falls back to UTC. |
 
+### Daily heartbeat
+
+The gateway can post one daily heartbeat to the same Teams webhook, listing every public monitor with its uptime over the last 24 hours and its current status. Monitors are grouped and ordered as on the status page. If two monitors in different groups share a name, the group name is added in parentheses.
+
+The time is set with `HEARTBEAT_TIME_UTC` as `HH:MM` in UTC. If it is empty or not set, the daily heartbeat is off. An invalid value is logged once and treated as off. The heartbeat uses the same webhook and on/off switch as the alerts: it is not sent when `TEAMS_ALERT_WEBHOOK_URL` is empty or `TEAMS_ALERTS_ENABLED` is off. Times in the message use `ALERT_TIME_ZONE`.
+
+The heartbeat is sent at most once per UTC day. The date of the last heartbeat is saved in `alerts-state.json`, so a restart does not send it twice. If the gateway is not running at the set time, or Kuma cannot be read or the send fails, it tries again on later polls for up to 60 minutes after the set time. If it still has not been sent after that hour, it waits for the next day.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `HEARTBEAT_TIME_UTC` | _(empty)_ | Time of the daily heartbeat as `HH:MM` in UTC, for example `19:00` for 08:00 NZDT. Empty turns it off. Bicep sets `19:00`. |
+
 Bicep exposes the same settings on the App Service. Pass `teamsAlertWebhookUrl` at deploy time; it is a `@secure()` parameter and is not stored in `main.bicepparam`.
 
 ### Teams Workflows flow setup
@@ -146,6 +158,7 @@ If the GHCR package is private, also pass `dockerRegistryServerUser` / `dockerRe
 | alertRealertMinutes | 60 | Minutes between repeat down alerts |
 | alertWebhookTimeoutMs | 8000 | Teams webhook POST timeout in milliseconds |
 | alertTimeZone | UTC | IANA time zone for alert message times |
+| heartbeatTimeUtc | 19:00 | Daily heartbeat time as HH:MM in UTC (08:00 NZDT); empty turns it off |
 | teamsAlertWebhookUrl | _(empty)_ | Secure Teams Workflows webhook URL |
 
 ## Upstream docs

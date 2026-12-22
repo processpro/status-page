@@ -98,18 +98,31 @@ function buildTeamsPayload(events, { timeZone } = {}) {
   };
 }
 
-function redactWebhook(message, webhookUrl) {
-  let text = String(message || '');
-  if (webhookUrl) {
-    text = text.split(webhookUrl).join('[redacted]');
-  }
-  return text.replace(/https?:\/\/[^\s]+/gi, (match) => (
-    /webhook|logic\.azure|powerautomate|powerplatform/i.test(match) ? '[redacted]' : match
-  ));
+function buildTeamsLinesPayload(lines) {
+  return {
+    type: 'message',
+    attachments: [
+      {
+        contentType: 'application/vnd.microsoft.card.adaptive',
+        contentUrl: null,
+        content: {
+          $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+          type: 'AdaptiveCard',
+          version: '1.4',
+          body: lines.map((line) => ({
+            type: 'TextBlock',
+            text: line.text,
+            wrap: true,
+            ...(line.bold ? { weight: 'Bolder' } : {}),
+            ...(line.spacing ? { spacing: line.spacing } : {}),
+          })),
+        },
+      },
+    ],
+  };
 }
 
-async function postTeamsAlert(webhookUrl, events, { timeoutMs = 8000, timeZone, fetchImpl = fetch } = {}) {
-  const payload = buildTeamsPayload(events, { timeZone });
+async function postTeamsPayload(webhookUrl, payload, { timeoutMs = 8000, fetchImpl = fetch } = {}) {
   const response = await fetchImpl(webhookUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -122,12 +135,32 @@ async function postTeamsAlert(webhookUrl, events, { timeoutMs = 8000, timeZone, 
   return payload;
 }
 
+async function postTeamsLines(webhookUrl, lines, options = {}) {
+  return postTeamsPayload(webhookUrl, buildTeamsLinesPayload(lines), options);
+}
+
+function redactWebhook(message, webhookUrl) {
+  let text = String(message || '');
+  if (webhookUrl) {
+    text = text.split(webhookUrl).join('[redacted]');
+  }
+  return text.replace(/https?:\/\/[^\s]+/gi, (match) => (
+    /webhook|logic\.azure|powerautomate|powerplatform/i.test(match) ? '[redacted]' : match
+  ));
+}
+
+async function postTeamsAlert(webhookUrl, events, { timeoutMs = 8000, timeZone, fetchImpl = fetch } = {}) {
+  return postTeamsPayload(webhookUrl, buildTeamsPayload(events, { timeZone }), { timeoutMs, fetchImpl });
+}
+
 module.exports = {
   STATUS_PAGE_URL,
+  buildTeamsLinesPayload,
   buildTeamsPayload,
   formatAlertLine,
   formatAlertTime,
   postTeamsAlert,
+  postTeamsLines,
   redactWebhook,
   resetTimeZoneLogging,
   resolveTimeZone,

@@ -57,6 +57,9 @@ param teamsAlertWebhookUrl string = ''
 @description('IANA time zone for the times in Teams alert messages, for example Pacific/Auckland.')
 param alertTimeZone string = 'UTC'
 
+@description('Time of the daily Teams heartbeat as HH:MM in UTC (19:00 is 08:00 NZDT). Empty turns the heartbeat off.')
+param heartbeatTimeUtc string = '19:00'
+
 @description('Comma-separated production single-app service names (subdomains of processpro.io).')
 param singleAppServices string = 'champion,freetrial,giltrapgroup,mcalpinehussmann,orc,toyota,vga,wisegroup'
 
@@ -132,6 +135,10 @@ var gatewayAppSettings = [
   {
     name: 'ALERT_TIME_ZONE'
     value: alertTimeZone
+  }
+  {
+    name: 'HEARTBEAT_TIME_UTC'
+    value: heartbeatTimeUtc
   }
   {
     name: 'TEAMS_ALERT_WEBHOOK_URL'

@@ -68,6 +68,7 @@ function emptyState() {
     },
     monitors: {},
     pending: [],
+    heartbeatLastSentDate: null,
   };
 }
 
@@ -90,6 +91,9 @@ function loadAlertState(dir = dataDir()) {
       state.kuma = { ...state.kuma, ...(parsed.kuma || {}) };
       state.monitors = parsed.monitors && typeof parsed.monitors === 'object' ? parsed.monitors : {};
       state.pending = Array.isArray(parsed.pending) ? parsed.pending : [];
+      state.heartbeatLastSentDate = typeof parsed.heartbeatLastSentDate === 'string'
+        ? parsed.heartbeatLastSentDate
+        : null;
     }
     return state;
   } catch (error) {

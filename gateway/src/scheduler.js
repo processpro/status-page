@@ -1,6 +1,7 @@
 'use strict';
 
 const { runAlertCycle } = require('./alerts');
+const { runHeartbeatCycle } = require('./heartbeat');
 const { probeUrl } = require('./apps');
 const { recordMissing, recordSample } = require('./history');
 const { fetchKumaSnapshot } = require('./kuma');
@@ -38,6 +39,11 @@ async function checkAll() {
       await runAlertCycle({ now });
     } catch (error) {
       console.error('Alert check failed:', error.message);
+    }
+    try {
+      await runHeartbeatCycle({ now });
+    } catch (error) {
+      console.error('Daily heartbeat failed:', error.message);
     }
   } finally {
     running = false;
